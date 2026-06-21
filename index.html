@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GS-Tracker — Gold & Silver Rates</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#FBF7F0;
+    --card:#FFFFFF;
+    --ink:#2B2620;
+    --muted:#8C8275;
+    --line:#ECE4D6;
+    --gold:#B8860B;
+    --gold-deep:#8A6206;
+    --silver:#7C8893;
+    --silver-deep:#5A6670;
+    --green:#1E7A4C;
+    --red:#C0392B;
+    --accent-bg:#F3ECDD;
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+
+  body{
+    font-family:'Georgia','Times New Roman',serif;
+    background:var(--bg);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+    padding-bottom:90px;
+  }
+
+  .sans{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;}
+
+  header{
+    padding:22px 18px 18px;
+    position:relative;
+  }
+  header .eyebrow{
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    font-size:11px;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    color:var(--gold-deep);
+    font-weight:600;
+  }
+  header h1{
+    font-size:30px;
+    font-weight:400;
+    letter-spacing:.01em;
+    margin-top:4px;
+  }
+  header .updated{
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    font-size:12px;
+    color:var(--muted);
+    margin-top:8px;
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--green);display:inline-block;animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+  .city-select{
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    font-size:12px;
+    color:var(--ink);
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:6px 12px;
+    display:inline-block;
+  }
+  .city-select select{
+    border:none; background:none; font-family:inherit; font-size:inherit; color:inherit;
+    font-weight:600;
+  }
+  .header-row{
+    margin-top:10px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+  }
+  .settings-btn{
+    width:32px; height:32px;
+    border-radius:50%;
+    border:1px solid var(--line);
+    background:var(--card);
+    font-size:15px;
+    color:var(--muted);
+    cursor:pointer;
+    flex-shrink:0;
+  }
+  .settings-panel{
+    display:none;
+    margin:10px 18px 0;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:14px;
+  }
+  .settings-panel.open{display:block;}
+  .settings-title{
+    font-size:12px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:.1em;
+    color:var(--gold-deep);
+    margin-bottom:6px;
+  }
+  .settings-desc{
+    font-size:12px;
+    color:var(--muted);
+    line-height:1.5;
+    margin-bottom:10px;
+  }
+  .settings-row{
+    display:flex;
+    gap:8px;
+  }
+  .settings-row input{
+    flex:1;
+    padding:9px 11px;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:var(--bg);
+    font-family:inherit;
+    font-size:12px;
+    color:var(--ink);
+  }
+  .settings-row button{
+    padding:9px 16px;
+    border-radius:10px;
+    border:none;
+    background:var(--ink);
+    color:#fff;
+    font-family:inherit;
+    font-size:12px;
+    font-weight:600;
+    cursor:pointer;
+  }
+  .settings-link{
+    display:inline-block;
+    margin-top:10px;
+    font-size:11px;
+    color:var(--gold-deep);
+    text-decoration:none;
+    font-weight:600;
+  }
+  .settings-status{
+    margin-top:8px;
+    font-size:11px;
+    color:var(--muted);
+  }
+  .settings-status.live{color:var(--green); font-weight:600;}
+  .settings-status.err{color:var(--red); font-weight:600;}
+
+  /* RATE CARDS */
+  .rates{
+    display:flex;
+    gap:12px;
+    margin:0 18px;
+    padding:0;
+    overflow-x:auto;
+    scroll-snap-type:x mandatory;
+  }
+  .rate-card{
+    flex:0 0 78%;
+    scroll-snap-align:start;
+    border-radius:18px;
+    padding:20px;
+    position:relative;
+    overflow:hidden;
+    color:#fff;
+  }
+  .rate-card.gold{ background:linear-gradient(135deg,#D4A017 0%, #A9760C 60%, #8A6206 100%); }
+  .rate-card.silver{ background:linear-gradient(135deg,#A9B4BD 0%, #7C8893 60%, #5A6670 100%); }
+
+  .rate-card .metal-label{
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    font-size:11px;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    opacity:.85;
+    font-weight:600;
+  }
+  .rate-card .price{
+    font-size:38px;
+    margin-top:8px;
+    font-weight:400;
+    line-height:1.1;
+  }
+  .rate-card .price sup{font-size:18px; opacity:.8;}
+  .rate-card .unit{
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    font-size:12px; opacity:.8; margin-top:2px;
+  }
+  .rate-card .change{
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    margin-top:14px;
+    font-size:13px;
+    font-weight:600;
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+    background:rgba(255,255,255,.18);
+    padding:5px 10px;
+    border-radius:20px;
+  }
+  .rate-card .change.down{ }
+  .rate-card .purity-row{
+    margin-top:18px;
+    display:flex;
+    gap:8px;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  }
+  .rate-card .purity{
+    flex:1;
+    background:rgba(255,255,255,.14);
+    border-radius:10px;
+    padding:8px 10px;
+    text-align:center;
+  }
+  .rate-card .purity .pl{font-size:10px; opacity:.8; letter-spacing:.05em;}
+  .rate-card .purity .pv{font-size:14px; font-weight:700; margin-top:2px; font-family:Georgia,serif;}
+
+  /* SECTIONS */
+  section{padding:24px 18px 0;}
+  .section-title{
+    font-size:13px;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--muted);
+    font-weight:700;
+    margin-bottom:12px;
+  }
+
+  /* CHART CARD */
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:16px;
+  }
+  .chart-tabs{
+    display:flex;
+    gap:6px;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    margin-bottom:12px;
+  }
+  .chart-tabs button{
+    flex:1;
+    font-size:12px;
+    font-weight:600;
+    padding:7px 0;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:var(--bg);
+    color:var(--muted);
+    cursor:pointer;
+    font-family:inherit;
+  }
+  .chart-tabs button.active{
+    background:var(--ink);
+    color:#fff;
+    border-color:var(--ink);
+  }
+  .range-tabs{
+    display:flex;
+    gap:6px;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    margin-top:12px;
+  }
+  .range-tabs button{
+    font-size:11px;
+    font-weight:600;
+    padding:5px 12px;
+    border-radius:20px;
+    border:1px solid var(--line);
+    background:transparent;
+    color:var(--muted);
+    cursor:pointer;
+    font-family:inherit;
+  }
+  .range-tabs button.active{
+    background:var(--accent-bg);
+    color:var(--gold-deep);
+    border-color:var(--gold);
+  }
+  canvas{max-height:220px;}
+
+  /* METRICS GRID */
+  .grid-2{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+  }
+  .metric{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:14px;
+  }
+  .metric .ml{
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    font-size:11px;
+    color:var(--muted);
+    letter-spacing:.05em;
+    text-transform:uppercase;
+  }
+  .metric .mv{
+    font-size:20px;
+    margin-top:5px;
+  }
+  .metric .ms{
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    font-size:11px;
+    color:var(--muted);
+    margin-top:3px;
+  }
+
+  /* CALCULATOR */
+  .calc-row{
+    display:flex;
+    gap:10px;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    margin-bottom:10px;
+  }
+  .calc-field{flex:1;}
+  .calc-field label{
+    display:block;
+    font-size:11px;
+    color:var(--muted);
+    margin-bottom:5px;
+    text-transform:uppercase;
+    letter-spacing:.05em;
+  }
+  .calc-field select, .calc-field input{
+    width:100%;
+    padding:10px 12px;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:var(--bg);
+    font-family:inherit;
+    font-size:14px;
+    color:var(--ink);
+  }
+  .calc-result{
+    margin-top:12px;
+    background:var(--accent-bg);
+    border-radius:12px;
+    padding:14px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+  }
+  .calc-result .label{
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    font-size:12px;
+    color:var(--gold-deep);
+    font-weight:600;
+  }
+  .calc-result .value{
+    font-size:24px;
+    color:var(--ink);
+  }
+
+  /* TABLE */
+  table{width:100%; border-collapse:collapse; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; font-size:13px;}
+  th{
+    text-align:left;
+    font-size:10px;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:var(--muted);
+    font-weight:700;
+    padding-bottom:8px;
+    border-bottom:1px solid var(--line);
+  }
+  td{padding:10px 0; border-bottom:1px solid var(--line);}
+  tr:last-child td{border-bottom:none;}
+  .pos{color:var(--green); font-weight:600;}
+  .neg{color:var(--red); font-weight:600;}
+
+  /* ALERT */
+  .alert-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  }
+  .alert-row p{font-size:13px; color:var(--muted); line-height:1.5;}
+  .toggle{
+    width:46px; height:26px; border-radius:14px; background:var(--line);
+    position:relative; cursor:pointer; flex-shrink:0; margin-left:12px;
+    transition:background .2s;
+  }
+  .toggle.on{background:var(--green);}
+  .toggle .knob{
+    width:20px; height:20px; border-radius:50%; background:#fff;
+    position:absolute; top:3px; left:3px; transition:left .2s;
+    box-shadow:0 1px 3px rgba(0,0,0,.2);
+  }
+  .toggle.on .knob{left:23px;}
+
+  .alert-inputs{
+    margin-top:14px;
+    display:flex;
+    gap:10px;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  }
+  .alert-inputs input{
+    flex:1;
+    padding:10px 12px;
+    border-radius:10px;
+    border:1px solid var(--line);
+    font-family:inherit;
+    font-size:13px;
+    background:var(--bg);
+  }
+  .alert-inputs button{
+    padding:10px 16px;
+    border-radius:10px;
+    border:none;
+    background:var(--ink);
+    color:#fff;
+    font-family:inherit;
+    font-size:13px;
+    font-weight:600;
+    cursor:pointer;
+  }
+
+  footer{
+    text-align:center;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    font-size:11px;
+    color:var(--muted);
+    padding:28px 18px;
+    line-height:1.6;
+  }
+
+  /* BOTTOM NAV (refresh) */
+  .refresh-bar{
+    position:fixed;
+    bottom:18px;
+    left:50%;
+    transform:translateX(-50%);
+    background:var(--ink);
+    color:#fff;
+    border-radius:30px;
+    padding:11px 22px;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    font-size:12px;
+    font-weight:600;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    box-shadow:0 6px 20px rgba(43,38,32,.25);
+    border:none;
+    cursor:pointer;
+  }
+  .refresh-bar svg{width:14px; height:14px;}
+
+  @media (min-width:640px){
+    body{max-width:480px; margin:0 auto; box-shadow:0 0 40px rgba(0,0,0,.04);}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Live Bullion Rates · India</div>
+  <h1>GS-Tracker</h1>
+  <div class="updated"><span class="dot" id="liveDot"></span><span id="updatedText">Loading live rates…</span></div>
+  <div class="header-row sans">
+    <div class="city-select">📍 <select id="citySelect">
+      <option>Bengaluru</option>
+      <option>Mumbai</option>
+      <option>Delhi</option>
+      <option>Chennai</option>
+      <option>Hyderabad</option>
+      <option>Kolkata</option>
+    </select></div>
+    <button class="settings-btn" id="settingsBtn" title="API Settings">⚙</button>
+  </div>
+</header>
+
+<!-- API KEY SETTINGS PANEL -->
+<div class="settings-panel sans" id="settingsPanel">
+  <div class="settings-title">Live Rate Source</div>
+  <p class="settings-desc">Optional GoldAPI.io key for live prices. Without a key — or if GoldAPI rate-limits — rates fall back to Google Finance (XAU-INR / XAG-INR spot).</p>
+  <div class="settings-row">
+    <input type="text" id="apiKeyInput" placeholder="Paste GoldAPI.io key (e.g. goldapi-xxxx)">
+    <button id="apiKeySave">Save</button>
+  </div>
+  <a class="settings-link" href="https://www.goldapi.io/" target="_blank" rel="noopener">Get a free key at goldapi.io →</a>
+  <div class="settings-status" id="apiStatus"></div>
+</div>
+
+<div class="rates" id="rateCards">
+  <!-- Gold Card -->
+  <div class="rate-card gold">
+    <div class="metal-label">24K Gold · per gram</div>
+    <div class="price" id="goldPrice">₹—</div>
+    <div class="unit">≈ ₹<span id="goldPer10g">—</span> / 10 gram</div>
+    <div class="change" id="goldChange">—</div>
+    <div class="purity-row sans">
+      <div class="purity"><div class="pl">24K</div><div class="pv" id="p24">—</div></div>
+      <div class="purity"><div class="pl">22K</div><div class="pv" id="p22">—</div></div>
+      <div class="purity"><div class="pl">18K</div><div class="pv" id="p18">—</div></div>
+    </div>
+  </div>
+  <!-- Silver Card -->
+  <div class="rate-card silver">
+    <div class="metal-label">Silver (999) · per gram</div>
+    <div class="price" id="silverPrice">₹—</div>
+    <div class="unit">≈ ₹<span id="silverPerKg">—</span> / kg</div>
+    <div class="change" id="silverChange">—</div>
+    <div class="purity-row sans">
+      <div class="purity"><div class="pl">999</div><div class="pv" id="s999">—</div></div>
+      <div class="purity"><div class="pl">925</div><div class="pv" id="s925">—</div></div>
+      <div class="purity"><div class="pl">COIN 10g</div><div class="pv" id="scoin">—</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- CHART -->
+<section style="display: none;">
+  <div class="section-title">Price Trend</div>
+  <div class="card">
+    <div class="chart-tabs">
+      <button class="active" id="tabGold">Gold</button>
+      <button id="tabSilver">Silver</button>
+    </div>
+    <canvas id="trendChart"></canvas>
+    <div class="range-tabs">
+      <button class="active" data-range="7">1W</button>
+      <button data-range="30">1M</button>
+      <button data-range="90">3M</button>
+      <button data-range="365">1Y</button>
+    </div>
+  </div>
+</section>
+
+<!-- METRICS -->
+<section>
+  <div class="section-title">Today's Snapshot</div>
+  <div class="grid-2">
+    <div class="metric">
+      <div class="ml">Day High</div>
+      <div class="mv" id="dayHigh">₹—</div>
+      <div class="ms">24K per gram</div>
+    </div>
+    <div class="metric">
+      <div class="ml">Day Low</div>
+      <div class="mv" id="dayLow">₹—</div>
+      <div class="ms">24K per gram</div>
+    </div>
+    <div class="metric">
+      <div class="ml">52W High</div>
+      <div class="mv" id="yearHigh">₹—</div>
+      <div class="ms">24K per gram</div>
+    </div>
+    <div class="metric">
+      <div class="ml">52W Low</div>
+      <div class="mv" id="yearLow">₹—</div>
+      <div class="ms">24K per gram</div>
+    </div>
+    <div class="metric">
+      <div class="ml">Gold/Silver Ratio</div>
+      <div class="mv" id="ratio">—</div>
+      <div class="ms">oz of silver per oz gold</div>
+    </div>
+    <div class="metric">
+      <div class="ml">vs 1 Month Ago</div>
+      <div class="mv" id="monthChange">—</div>
+      <div class="ms">24K per gram</div>
+    </div>
+  </div>
+</section>
+
+<!-- CALCULATOR -->
+<section>
+  <div class="section-title">Value Calculator</div>
+  <div class="card">
+    <div class="calc-row">
+      <div class="calc-field">
+        <label>Metal</label>
+        <select id="calcMetal">
+          <option value="gold24">Gold 24K</option>
+          <option value="gold22">Gold 22K</option>
+          <option value="gold18">Gold 18K</option>
+          <option value="silver999">Silver 999</option>
+        </select>
+      </div>
+      <div class="calc-field">
+        <label>Unit</label>
+        <select id="calcUnit">
+          <option value="1">Gram</option>
+          <option value="10">10 Gram</option>
+          <option value="11.6638">Tola</option>
+          <option value="1000">Kilogram</option>
+        </select>
+      </div>
+    </div>
+    <div class="calc-row">
+      <div class="calc-field">
+        <label>Quantity</label>
+        <input type="number" id="calcQty" value="1" min="0" step="0.01">
+      </div>
+      <div class="calc-field">
+        <label>Making charge %</label>
+        <input type="number" id="calcMaking" value="0" min="0" step="0.5">
+      </div>
+    </div>
+    <div class="calc-result">
+      <div class="label">Estimated Value</div>
+      <div class="value" id="calcResult">₹0</div>
+    </div>
+  </div>
+</section>
+
+<!-- RECENT HISTORY -->
+<section>
+  <div class="section-title">Last 7 Days · Gold 24K (per gram)</div>
+  <div class="card">
+    <table>
+      <thead><tr><th>Date</th><th>Price</th><th>Change</th></tr></thead>
+      <tbody id="historyTable"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- PRICE ALERT -->
+<section>
+  <div class="section-title">Price Alert</div>
+  <div class="card">
+    <div class="alert-row">
+      <p>Get notified when Gold 24K crosses your target price per gram.</p>
+      <div class="toggle" id="alertToggle"><div class="knob"></div></div>
+    </div>
+    <div class="alert-inputs">
+      <input type="number" id="alertPrice" placeholder="e.g. 9500">
+      <button id="alertSave">Set</button>
+    </div>
+  </div>
+</section>
+
+<footer>
+  Rates shown are indicative market estimates and may vary slightly from local jeweller rates, which include GST and making charges.<br><br>
+  <span id="footerSource">Loading live rates from Google Finance…</span>
+</footer>
+
+<button class="refresh-bar" id="refreshBtn">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+  Refresh Rates
+</button>
+
+<script>
+// GoldAPI returns the INTERNATIONAL spot price (USD→INR via live FX).
+// Indian retail price is higher due to:
+//   Basic Customs Duty (BCD): 6%  |  AIDC: 1%  |  SWS: 0.6%  |  GST: 3%  |  market premium ~4%
+// Total effective premium over international spot: ~14–16%  →  we use 1.15 (15%).
+// NOTE: Duty rates are set by Indian government and change infrequently (last change Jul 2024).
+const INDIA_PREMIUM = 1.15;
+const TROY_OZ_GRAMS = 31.1034768;
+const GF_QUOTE_URL = 'https://www.google.com/finance/beta/quote/GCW00:COMEX';
+
+const cityAdjust = {
+  Bengaluru:1.000, Mumbai:1.002, Delhi:1.004, Chennai:1.006, Hyderabad:1.001, Kolkata:0.998
+};
+
+// null = no live data yet; set after successful API fetch
+let liveGold = null;
+let liveSilver = null;
+let liveGoldSilverRatio = null; // gold/silver ratio used to derive historical silver prices
+let usingLiveData = false;
+let liveGoldMeta = null; // full GoldAPI gold response (high/low/change)
+let liveDataSource = null; // 'goldapi' | 'googlefinance' | 'spot'
+
+// ── Historical price cache ─────────────────────────────────────────────────
+// Key: 'YYYYMMDD'  Value: { gold: ₹/g (India), silver: ₹/g (India) }
+// Persisted in localStorage so API calls are not repeated across page reloads.
+const HIST_CACHE_KEY = 'gs_hist_v1';
+let histCache = {};
+try { histCache = JSON.parse(localStorage.getItem(HIST_CACHE_KEY) || '{}'); } catch(_){}
+
+function saveHistCache(){ localStorage.setItem(HIST_CACHE_KEY, JSON.stringify(histCache)); }
+
+// Date helper: returns 'YYYYMMDD' for a Date object
+function toDateStr(d){ return d.toISOString().slice(0,10).replace(/-/g,''); }
+
+// Build an array of Dates (backwards from today) with a given step in days
+function dateSamples(totalDays, stepDays){
+  const dates = [];
+  const today = new Date();
+  for(let i = totalDays; i >= 0; i -= stepDays){
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    dates.push(d);
+  }
+  // always include today
+  if(!dates.some(d => toDateStr(d) === toDateStr(today))) dates.push(today);
+  return dates;
+}
+
+// Samples per range — chosen to keep total API calls reasonable (free tier: 100/month)
+// Gold only; silver derived from current gold/silver ratio.
+const RANGE_SAMPLES = { 7: 1, 30: 2, 90: 7, 365: 14 };
+
+async function fetchHistoricalGold(dateStr){
+  if(histCache[dateStr]) return histCache[dateStr];
+  const res = await fetch(`https://www.goldapi.io/api/XAU/INR/${dateStr}`, {
+    headers: { 'x-access-token': apiKey }
+  });
+  // Markets closed on weekends → GoldAPI may return 400/404 → return null, caller will interpolate
+  if(!res.ok) return null;
+  const data = await res.json();
+  if(!data.price_gram_24k) return null;
+  const goldIndia = data.price_gram_24k * INDIA_PREMIUM;
+  // Derive silver from gold using today's ratio (best available approximation)
+  const silverIndia = liveGoldSilverRatio ? goldIndia / liveGoldSilverRatio : null;
+  const entry = { gold: goldIndia, silver: silverIndia };
+  histCache[dateStr] = entry;
+  saveHistCache();
+  return entry;
+}
+
+// Build goldHistory / silverHistory arrays for a given range by fetching real data.
+// Missing/closed-market dates are filled by linear interpolation.
+const goldHistory = [];
+const silverHistory = [];
+let historyLoadedForRange = null; // track which range is currently loaded
+
+async function loadHistory(range){
+  if(!apiKey || !liveGold) return;
+  if(historyLoadedForRange === range) return; // already loaded
+
+  const step  = RANGE_SAMPLES[range] || 7;
+  const dates = dateSamples(range, step);
+  const todayStr = toDateStr(new Date());
+
+  // Ensure today's price is in cache
+  histCache[todayStr] = { gold: liveGold, silver: liveSilver };
+
+  // Fetch missing dates (sequentially to respect rate limits)
+  const missing = dates.filter(d => {
+    const s = toDateStr(d);
+    return s !== todayStr && !histCache[s];
+  });
+
+  if(missing.length > 0){
+    // Show chart loading indicator
+    const btn = document.querySelector(`.range-tabs button[data-range="${range}"]`);
+    if(btn){ btn.textContent = btn.textContent.replace('…','') + '…'; }
+
+    for(const d of missing){
+      await fetchHistoricalGold(toDateStr(d));
+    }
+
+    if(btn){ btn.textContent = btn.textContent.replace('…',''); }
+  }
+
+  // Build dense daily arrays via linear interpolation between known sample points
+  // Work with actual dates (not index offsets) to stay accurate
+  const known = dates.map(d => {
+    const s = toDateStr(d);
+    return { d, s, data: histCache[s] || null };
+  });
+
+  // Forward-fill nulls with nearest neighbour so gaps (weekends) get a value
+  for(let i = 0; i < known.length; i++){
+    if(!known[i].data){
+      // find previous known
+      let prev = null, next = null;
+      for(let j = i-1; j >= 0; j--){ if(known[j].data){ prev = known[j]; break; } }
+      for(let j = i+1; j < known.length; j++){ if(known[j].data){ next = known[j]; break; } }
+      if(prev && next){
+        const span = known.indexOf(next) - known.indexOf(prev);
+        const pos  = i - known.indexOf(prev);
+        const t    = pos / span;
+        known[i].data = {
+          gold:   prev.data.gold   + (next.data.gold   - prev.data.gold)   * t,
+          silver: prev.data.silver && next.data.silver
+                  ? prev.data.silver + (next.data.silver - prev.data.silver) * t
+                  : liveSilver
+        };
+      } else if(prev){ known[i].data = prev.data; }
+      else if(next) { known[i].data = next.data; }
+    }
+  }
+
+  // Expand sampled points to a daily dense array via linear interpolation
+  const dense = [];
+  for(let k = 0; k < known.length - 1; k++){
+    const a = known[k], b = known[k+1];
+    // Number of calendar days between these two sample points
+    const daysBetween = Math.round((b.d - a.d) / 86400000);
+    for(let dd = 0; dd < daysBetween; dd++){
+      const t = dd / daysBetween;
+      dense.push({
+        gold:   a.data.gold   + (b.data.gold   - a.data.gold)   * t,
+        silver: a.data.silver && b.data.silver
+                ? a.data.silver + (b.data.silver - a.data.silver) * t
+                : liveSilver
+      });
+    }
+  }
+  // Push the last known point (today)
+  const last = known[known.length-1];
+  dense.push({ gold: last.data.gold, silver: last.data.silver || liveSilver });
+
+  goldHistory.splice(0,   goldHistory.length,   ...dense.map(p => p.gold));
+  silverHistory.splice(0, silverHistory.length, ...dense.map(p => p.silver));
+
+  historyLoadedForRange = range;
+  console.log(`[History] Range ${range}d — ${dense.length} points, ${missing.length} fetched`);
+}
+
+/* ============ LIVE RATES (GoldAPI → Google Finance fallback) ============ */
+let apiKey = '';
+
+function setStatus(msg, cls){
+  const el = document.getElementById('apiStatus');
+  el.textContent = msg;
+  el.className = 'settings-status' + (cls ? ' '+cls : '');
+}
+
+function isRateLimitError(err){
+  const msg = String(err?.message || err || '');
+  return /429|rate.?limit|too many/i.test(msg);
+}
+
+function spotUsdOzToInrPerGram(usdPerOz, usdInr){
+  return (usdPerOz * usdInr) / TROY_OZ_GRAMS;
+}
+
+function applyLiveSpot(rawGoldPerGram, rawSilverPerGram, meta, source){
+  liveGold            = rawGoldPerGram  * INDIA_PREMIUM;
+  liveSilver          = rawSilverPerGram * INDIA_PREMIUM;
+  liveGoldSilverRatio = liveGold / liveSilver;
+  liveGoldMeta        = meta || null;
+  liveDataSource      = source;
+  usingLiveData         = true;
+  historyLoadedForRange = null;
+  document.getElementById('liveDot').style.background = 'var(--green)';
+}
+
+/* ── GoldAPI.io (primary when key is set) ── */
+async function fetchLiveRate(symbol){
+  const res = await fetch(`https://www.goldapi.io/api/${symbol}/INR`, {
+    headers: { 'x-access-token': apiKey, 'Content-Type': 'application/json' }
+  });
+  if(!res.ok){
+    const text = await res.text().catch(()=> '');
+    throw new Error(`${res.status} ${text.slice(0,120)}`);
+  }
+  return res.json();
+}
+
+async function fetchFromGoldAPI(){
+  const [gold, silver] = await Promise.all([fetchLiveRate('XAU'), fetchLiveRate('XAG')]);
+  const rawGoldPerGram   = gold.price_gram_24k;
+  const rawSilverPerGram = silver.price_gram_24k || (silver.price / TROY_OZ_GRAMS);
+  applyLiveSpot(rawGoldPerGram, rawSilverPerGram, gold, 'goldapi');
+  console.log(`[GoldAPI] Gold   raw: ₹${rawGoldPerGram.toFixed(2)}/g → India ₹${liveGold.toFixed(2)}/g`);
+  console.log(`[GoldAPI] Silver raw: ₹${rawSilverPerGram.toFixed(2)}/g → India ₹${liveSilver.toFixed(2)}/g`);
+  document.getElementById('footerSource').textContent =
+    `Live via GoldAPI.io · Spot ₹${Math.round(rawGoldPerGram).toLocaleString('en-IN')}/g + ${Math.round((INDIA_PREMIUM-1)*100)}% India duties/taxes = ₹${Math.round(liveGold).toLocaleString('en-IN')}/g.`;
+  setStatus(`GoldAPI ✓  |  Spot ₹${Math.round(rawGoldPerGram).toLocaleString('en-IN')}/g → India ₹${Math.round(liveGold).toLocaleString('en-IN')}/g`, 'live');
+}
+
+/* ── Google Finance (XAU-INR / XAG-INR via embedded spot data) ──
+   GF quote pages embed Gold/Silver USD/oz + USD/INR in SSR HTML (ds:0).
+   XAU-INR ≈ XAUUSD × USDINR  |  XAG-INR ≈ XAGUSD × USDINR  (per troy oz, then ÷31.1035 for ₹/g)
+   Direct fetch is CORS-blocked in browsers, so we try corsproxy.io next. */
+function parseGoogleFinanceHtml(html){
+  const goldUsd   = html.match(/Gold",\d+,"USD",\[([0-9.]+)/);
+  const silverUsd = html.match(/Silver",\d+,"USD",\[([0-9.]+)/);
+  const usdInr    = html.match(/USD \/ INR",3,null,\[([0-9.]+)/);
+  return {
+    goldUsd:   goldUsd   ? parseFloat(goldUsd[1])   : null,
+    silverUsd: silverUsd ? parseFloat(silverUsd[1]) : null,
+    usdInr:    usdInr    ? parseFloat(usdInr[1])    : null,
+  };
+}
+
+async function fetchGoogleFinanceHtml(){
+  const attempts = [
+    () => fetch(GF_QUOTE_URL, { headers: { 'Accept': 'text/html' } }),
+    () => fetch('https://corsproxy.io/?' + encodeURIComponent(GF_QUOTE_URL), { headers: { 'Accept': 'text/html' } }),
+  ];
+  for(const attempt of attempts){
+    try{
+      const res = await attempt();
+      if(!res.ok) continue;
+      const html = await res.text();
+      if(html.length > 50000 && html.includes('AF_initDataCallback')) return html;
+    }catch(_){}
+  }
+  return null;
+}
+
+async function fetchSpotComputedRates(){
+  const [goldRes, silverRes, fxRes] = await Promise.all([
+    fetch('https://api.gold-api.com/price/XAU'),
+    fetch('https://api.gold-api.com/price/XAG'),
+    fetch('https://api.frankfurter.dev/v1/latest?from=USD&to=INR'),
+  ]);
+  if(!goldRes.ok || !silverRes.ok || !fxRes.ok){
+    throw new Error('Spot fallback unavailable (network)');
+  }
+  const [gold, silver, fx] = await Promise.all([goldRes.json(), silverRes.json(), fxRes.json()]);
+  const usdInr = fx?.rates?.INR;
+  if(!gold?.price || !silver?.price || !usdInr){
+    throw new Error('Spot fallback returned incomplete data');
+  }
+  return { goldUsd: gold.price, silverUsd: silver.price, usdInr, viaSpotApi: true };
+}
+
+async function fetchFromGoogleFinance(){
+  let spot = null;
+  let viaHtml = false;
+
+  const html = await fetchGoogleFinanceHtml();
+  if(html){
+    spot = parseGoogleFinanceHtml(html);
+    viaHtml = !!(spot.goldUsd && spot.silverUsd && spot.usdInr);
+  }
+
+  if(!viaHtml){
+    console.log('[GoogleFinance] HTML fetch blocked or incomplete — using spot API (same XAU-INR / XAG-INR formula)');
+    const computed = await fetchSpotComputedRates();
+    spot = computed;
+  }
+
+  if(!spot?.goldUsd || !spot?.silverUsd || !spot?.usdInr){
+    throw new Error('Could not resolve XAU-INR / XAG-INR spot prices');
+  }
+
+  const rawGoldPerGram   = spotUsdOzToInrPerGram(spot.goldUsd, spot.usdInr);
+  const rawSilverPerGram = spotUsdOzToInrPerGram(spot.silverUsd, spot.usdInr);
+  const xauInrOz = spot.goldUsd * spot.usdInr;
+  const xagInrOz = spot.silverUsd * spot.usdInr;
+
+  applyLiveSpot(rawGoldPerGram, rawSilverPerGram, null, viaHtml ? 'googlefinance' : 'spot');
+  console.log(`[GoogleFinance] XAU-INR ₹${xauInrOz.toFixed(0)}/oz → ₹${rawGoldPerGram.toFixed(2)}/g spot`);
+  console.log(`[GoogleFinance] XAG-INR ₹${xagInrOz.toFixed(0)}/oz → ₹${rawSilverPerGram.toFixed(2)}/g spot`);
+
+  const srcLabel = viaHtml ? 'Google Finance' : 'spot feeds (GF-style)';
+  document.getElementById('footerSource').textContent =
+    `Live via ${srcLabel} · XAU-INR ₹${Math.round(xauInrOz).toLocaleString('en-IN')}/oz, XAG-INR ₹${Math.round(xagInrOz).toLocaleString('en-IN')}/oz + ${Math.round((INDIA_PREMIUM-1)*100)}% India premium → ₹${Math.round(liveGold).toLocaleString('en-IN')}/g gold.`;
+  setStatus(`${viaHtml ? 'Google Finance' : 'Spot'} ✓  |  XAU-INR ₹${Math.round(xauInrOz).toLocaleString('en-IN')}/oz → ₹${Math.round(liveGold).toLocaleString('en-IN')}/g`, 'live');
+}
+
+async function fetchLiveData(){
+  setStatus('Fetching live rates…');
+  let goldApiError = null;
+
+  if(apiKey){
+    try{
+      await fetchFromGoldAPI();
+      document.getElementById('updatedText').textContent = 'Updated just now · Live';
+      renderCards(); renderHistoryTable(); renderCalc();
+      return;
+    }catch(err){
+      goldApiError = err;
+      console.warn('[GoldAPI] failed, trying Google Finance fallback:', err.message);
+      if(!isRateLimitError(err) && !/401|403|invalid/i.test(err.message)){
+        // Non-auth errors still try fallback, but log them
+      }
+    }
+  }
+
+  try{
+    await fetchFromGoogleFinance();
+    document.getElementById('updatedText').textContent = 'Updated just now · Live';
+  }catch(err){
+    usingLiveData = false;
+    liveDataSource = null;
+    document.getElementById('liveDot').style.background = 'var(--red)';
+    const hint = goldApiError
+      ? `GoldAPI: ${goldApiError.message.slice(0,80)} · GF fallback: ${err.message}`
+      : err.message;
+    setStatus('Could not fetch live rates: ' + hint, 'err');
+    document.getElementById('footerSource').textContent =
+      'Live fetch failed — check network or try again. GoldAPI key optional; Google Finance used as fallback.';
+  }
+  renderCards(); renderHistoryTable(); renderCalc();
+}
+
+/* ============ FORMATTING ============ */
+const inr = n => '₹' + Math.round(n).toLocaleString('en-IN');
+const inr2 = n => '₹' + n.toLocaleString('en-IN', {maximumFractionDigits:0});
+
+function adjFor(city){ return cityAdjust[city] || 1; }
+
+/* ============ RENDER RATE CARDS ============ */
+function renderCards(){
+  if(liveGold === null){
+    // No live data — show zeros everywhere
+    const zero = '₹0';
+    document.getElementById('goldPrice').innerHTML = zero + '<sup>/g</sup>';
+    document.getElementById('goldPer10g').textContent = '0';
+    document.getElementById('p24').textContent = zero;
+    document.getElementById('p22').textContent = zero;
+    document.getElementById('p18').textContent = zero;
+    document.getElementById('goldChange').textContent = '—';
+    document.getElementById('silverPrice').innerHTML = zero + '<sup>/g</sup>';
+    document.getElementById('silverPerKg').textContent = '0';
+    document.getElementById('s999').textContent = zero;
+    document.getElementById('s925').textContent = zero;
+    document.getElementById('scoin').textContent = zero;
+    document.getElementById('silverChange').textContent = '—';
+    ['dayHigh','dayLow','yearHigh','yearLow'].forEach(id => document.getElementById(id).textContent = zero);
+    document.getElementById('ratio').textContent = '—';
+    document.getElementById('monthChange').textContent = '—';
+    document.getElementById('monthChange').style.color = '';
+    return;
+  }
+
+  const city = document.getElementById('citySelect').value;
+  const adj = adjFor(city);
+
+  const g24 = liveGold * adj;
+  const g22 = g24 * (22/24);
+  const g18 = g24 * (18/24);
+  const yesterdayGold = goldHistory.length >= 2 ? goldHistory[goldHistory.length-2] * adj : g24;
+  const goldChange = g24 - yesterdayGold;
+  const goldChangePct = yesterdayGold ? (goldChange/yesterdayGold*100) : 0;
+
+  document.getElementById('goldPrice').innerHTML = inr2(g24) + '<sup>/g</sup>';
+  document.getElementById('goldPer10g').textContent = Math.round(g24*10).toLocaleString('en-IN');
+  document.getElementById('p24').textContent = '₹'+Math.round(g24).toLocaleString('en-IN');
+  document.getElementById('p22').textContent = '₹'+Math.round(g22).toLocaleString('en-IN');
+  document.getElementById('p18').textContent = '₹'+Math.round(g18).toLocaleString('en-IN');
+
+  const gc = document.getElementById('goldChange');
+  if(goldHistory.length >= 2){
+    gc.textContent = (goldChange>=0?'▲ ':'▼ ') + '₹'+Math.abs(Math.round(goldChange)) + '  (' + (goldChange>=0?'+':'') + goldChangePct.toFixed(2)+'%) today';
+  } else { gc.textContent = '—'; }
+
+  const s999 = liveSilver * adj;
+  const s925 = s999 * 0.925;
+  const sKg = s999 * 1000;
+  const yesterdaySilver = silverHistory.length >= 2 ? silverHistory[silverHistory.length-2] * adj : s999;
+  const silverChange = s999 - yesterdaySilver;
+  const silverChangePct = yesterdaySilver ? (silverChange/yesterdaySilver*100) : 0;
+
+  document.getElementById('silverPrice').innerHTML = '₹'+s999.toFixed(2) + '<sup>/g</sup>';
+  document.getElementById('silverPerKg').textContent = Math.round(sKg).toLocaleString('en-IN');
+  document.getElementById('s999').textContent = '₹'+s999.toFixed(2);
+  document.getElementById('s925').textContent = '₹'+s925.toFixed(2);
+  document.getElementById('scoin').textContent = '₹'+Math.round(s999*10).toLocaleString('en-IN');
+
+  const sc = document.getElementById('silverChange');
+  if(silverHistory.length >= 2){
+    sc.textContent = (silverChange>=0?'▲ ':'▼ ') + '₹'+Math.abs(silverChange).toFixed(2) + '  (' + (silverChange>=0?'+':'') + silverChangePct.toFixed(2)+'%) today';
+  } else { sc.textContent = '—'; }
+
+  // Day High/Low — use actual API values when available
+  const dayHighVal = (liveGoldMeta?.high_price)
+    ? (liveGoldMeta.high_price / 31.1035) * INDIA_PREMIUM * adj
+    : g24;
+  const dayLowVal  = (liveGoldMeta?.low_price)
+    ? (liveGoldMeta.low_price  / 31.1035) * INDIA_PREMIUM * adj
+    : g24;
+  document.getElementById('dayHigh').textContent = inr(dayHighVal);
+  document.getElementById('dayLow').textContent  = inr(dayLowVal);
+
+  // 52-week high/low — requires 1Y history; trigger background load if not yet available
+  if(goldHistory.length > 30){
+    document.getElementById('yearHigh').textContent = inr(Math.max(...goldHistory.map(v=>v*adj)));
+    document.getElementById('yearLow').textContent  = inr(Math.min(...goldHistory.map(v=>v*adj)));
+  } else {
+    document.getElementById('yearHigh').textContent = '…';
+    document.getElementById('yearLow').textContent  = '…';
+    // Load 1Y in background so snapshot fills in shortly
+    if(apiKey && liveGold) loadHistory(365).then(() => renderCards());
+  }
+
+  const ratio = (s999>0) ? (g24/s999).toFixed(1) : '—';
+  document.getElementById('ratio').textContent = ratio;
+
+  // vs 1 Month Ago — requires at least 30 data points
+  if(goldHistory.length >= 30){
+    const monthAgo = goldHistory[goldHistory.length - 30] * adj;
+    const monthDiff = g24 - monthAgo;
+    const monthEl = document.getElementById('monthChange');
+    monthEl.textContent = (monthDiff>=0?'+':'') + '₹'+Math.round(monthDiff).toLocaleString('en-IN');
+    monthEl.style.color = monthDiff>=0 ? 'var(--green)' : 'var(--red)';
+  } else {
+    document.getElementById('monthChange').textContent = '…';
+    document.getElementById('monthChange').style.color = '';
+  }
+}
+
+/* ============ HISTORY TABLE ============ */
+function renderHistoryTable(){
+  const tbody = document.getElementById('historyTable');
+  tbody.innerHTML = '';
+  if(goldHistory.length < 8){
+    tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--muted);padding:16px 0">No history data — add a live API key in Settings ⚙</td></tr>';
+    return;
+  }
+  const city = document.getElementById('citySelect').value;
+  const adj = adjFor(city);
+  const days = ['Today','Yesterday','2 days ago','3 days ago','4 days ago','5 days ago','6 days ago'];
+  for(let i=0;i<7;i++){
+    const idx = goldHistory.length-1-i;
+    const price = goldHistory[idx]*adj;
+    const prev = goldHistory[idx-1]*adj;
+    const diff = price - prev;
+    const pct = (diff/prev*100);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${days[i]}</td><td>${inr(price)}</td><td class="${diff>=0?'pos':'neg'}">${diff>=0?'+':''}${diff.toFixed(0)} (${pct.toFixed(2)}%)</td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+/* ============ CHART ============ */
+let chart;
+let activeMetal = 'gold';
+let activeRange = 7;
+
+function getChartData(metal, range){
+  const city = document.getElementById('citySelect').value;
+  const adj = adjFor(city);
+  const src = metal === 'gold' ? goldHistory : silverHistory;
+  const labels = [];
+  const today = new Date();
+  for(let i=range;i>=0;i--){
+    const d = new Date(today);
+    d.setDate(d.getDate()-i);
+    labels.push(d.toLocaleDateString('en-IN',{day:'numeric', month:'short'}));
+  }
+  // Pad/trim history to match the range window
+  const slice = src.length > 0 ? src.slice(-range-1).map(v=>v*adj) : [];
+  return {labels, data: slice};
+}
+
+function renderChart(){
+  const {labels, data} = getChartData(activeMetal, activeRange);
+  const color = activeMetal === 'gold' ? '#B8860B' : '#7C8893';
+  const fill = activeMetal === 'gold' ? 'rgba(184,134,11,0.08)' : 'rgba(124,136,147,0.08)';
+
+  if(chart){
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = data;
+    chart.data.datasets[0].borderColor = color;
+    chart.data.datasets[0].backgroundColor = fill;
+    chart.data.datasets[0].pointBackgroundColor = color;
+    chart.data.datasets[0].pointRadius = activeRange <= 7 ? 4 : activeRange <= 30 ? 2.5 : 0;
+    chart.data.datasets[0].pointHoverRadius = activeRange <= 7 ? 6 : 5;
+    chart.data.datasets[0].pointBorderWidth = activeRange <= 7 ? 1.5 : 1;
+    chart.update();
+    return;
+  }
+
+  const ctx = document.getElementById('trendChart').getContext('2d');
+  chart = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels,
+      datasets:[{
+        data,
+        borderColor:color,
+        backgroundColor:fill,
+        borderWidth:2,
+        fill:true,
+        tension:0.35,
+        pointRadius: activeRange <= 7 ? 4 : activeRange <= 30 ? 2.5 : 0,
+        pointHoverRadius: activeRange <= 7 ? 6 : 5,
+        pointBackgroundColor: color,
+        pointBorderColor: '#fff',
+        pointBorderWidth: activeRange <= 7 ? 1.5 : 1,
+      }]
+    },
+    options:{
+      responsive:true,
+      maintainAspectRatio:true,
+      plugins:{ legend:{display:false},
+        tooltip:{
+          callbacks:{
+            label: ctx => '₹'+ctx.parsed.y.toFixed(2)+' /g'
+          }
+        }
+      },
+      scales:{
+        x:{ grid:{display:false}, ticks:{ font:{size:10}, color:'#8C8275', maxTicksLimit:6 } },
+        y:{ grid:{color:'#ECE4D6'}, ticks:{ font:{size:10}, color:'#8C8275',
+          callback: v => '₹'+Math.round(v) } }
+      }
+    }
+  });
+}
+
+/* ============ CALCULATOR ============ */
+function renderCalc(){
+  const city = document.getElementById('citySelect').value;
+  const adj = adjFor(city);
+  const metal = document.getElementById('calcMetal').value;
+  const unit = parseFloat(document.getElementById('calcUnit').value);
+  const qty = parseFloat(document.getElementById('calcQty').value) || 0;
+  const making = parseFloat(document.getElementById('calcMaking').value) || 0;
+
+  const g24 = (liveGold || 0) * adj;
+  let perGram;
+  switch(metal){
+    case 'gold24': perGram = g24; break;
+    case 'gold22': perGram = g24 * (22/24); break;
+    case 'gold18': perGram = g24 * (18/24); break;
+    case 'silver999': perGram = (liveSilver || 0) * adj; break;
+  }
+
+  const base = perGram * unit * qty;
+  const total = base * (1 + making/100);
+  document.getElementById('calcResult').textContent = '₹'+total.toLocaleString('en-IN',{maximumFractionDigits:2});
+}
+
+/* ============ ALERT ============ */
+const toggle = document.getElementById('alertToggle');
+toggle.addEventListener('click', ()=> toggle.classList.toggle('on'));
+document.getElementById('alertSave').addEventListener('click', ()=>{
+  const val = document.getElementById('alertPrice').value;
+  if(val){
+    toggle.classList.add('on');
+    document.getElementById('alertSave').textContent = 'Saved ✓';
+    setTimeout(()=> document.getElementById('alertSave').textContent = 'Set', 1500);
+  }
+});
+
+/* ============ EVENT WIRES ============ */
+document.getElementById('citySelect').addEventListener('change', ()=>{
+  renderCards(); renderHistoryTable(); renderCalc();
+});
+
+document.getElementById('tabGold').addEventListener('click', ()=>{
+  activeMetal='gold';
+  document.getElementById('tabGold').classList.add('active');
+  document.getElementById('tabSilver').classList.remove('active');
+});
+document.getElementById('tabSilver').addEventListener('click', ()=>{
+  activeMetal='silver';
+  document.getElementById('tabSilver').classList.add('active');
+  document.getElementById('tabGold').classList.remove('active');
+});
+
+document.querySelectorAll('.range-tabs button').forEach(btn=>{
+  btn.addEventListener('click', async ()=>{
+    document.querySelectorAll('.range-tabs button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    activeRange = parseInt(btn.dataset.range);
+    renderHistoryTable();
+  });
+});
+
+['calcMetal','calcUnit','calcQty','calcMaking'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', renderCalc);
+  document.getElementById(id).addEventListener('change', renderCalc);
+});
+
+/* ============ SETTINGS PANEL ============ */
+document.getElementById('settingsBtn').addEventListener('click', ()=>{
+  document.getElementById('settingsPanel').classList.toggle('open');
+});
+
+document.getElementById('apiKeySave').addEventListener('click', ()=>{
+  const val = document.getElementById('apiKeyInput').value.trim();
+  apiKey = val;
+  localStorage.setItem('gs_tracker_api_key', val); // persist across page loads
+  fetchLiveData();
+});
+
+/* ============ REFRESH ============ */
+function jiggle(){
+  secondsAgo = 0; // reset timer so "Updated Xs ago" counts from now
+  document.getElementById('updatedText').textContent = 'Refreshing…';
+  fetchLiveData();
+}
+
+document.getElementById('refreshBtn').addEventListener('click', jiggle);
+
+let secondsAgo = 0;
+setInterval(()=>{
+  secondsAgo += 1;
+  if(secondsAgo % 60 === 0) jiggle();
+  if(usingLiveData){
+    const el = document.getElementById('updatedText');
+    if(secondsAgo % 60 !== 0){
+      el.textContent = secondsAgo < 60
+        ? `Updated ${secondsAgo}s ago · Live`
+        : `Updated ${Math.floor(secondsAgo/60)}m ago · Live`;
+    }
+  }
+}, 1000);
+
+/* ============ INIT ============ */
+// Restore saved API key from localStorage so it persists across page reloads
+apiKey = localStorage.getItem('gs_tracker_api_key') || '';
+if(apiKey) document.getElementById('apiKeyInput').value = apiKey;
+
+document.getElementById('updatedText').textContent = 'Loading live rates…';
+renderCards();
+renderHistoryTable();
+renderCalc();
+fetchLiveData();
+</script>
+</body>
+</html>
